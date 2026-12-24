@@ -1,0 +1,67 @@
+name: Build Mihon Pass 8 APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build standard debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Pass 8 source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f mihon-coloros17-pass8-github-build.zip
+          unzip -t mihon-coloros17-pass8-github-build.zip
+
+      - name: Extract source
+        run: unzip -q mihon-coloros17-pass8-github-build.zip
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        working-directory: mihon-0.21.3
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace assembleStandardDebug -Pdist=local
+
+      - name: Collect APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          find mihon-0.21.3/app/build/outputs/apk -type f -name '*.apk' -print -exec cp {} dist/ \;
+          test -n "$(find dist -maxdepth 1 -type f -name '*.apk' -print -quit)"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mihon-coloros17-pass8-debug-apk
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build summary
+        if: always()
+        run: |
+          echo '## Mihon Pass 8 APK build' >> "$GITHUB_STEP_SUMMARY"
+          echo '- Build type: standardDebug' >> "$GITHUB_STEP_SUMMARY"
+          echo '- Source archive: mihon-coloros17-pass8-github-build.zip' >> "$GITHUB_STEP_SUMMARY"
