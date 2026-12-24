@@ -1,27 +1,12 @@
-
 name: Build Mihon Pass 8 APK
 
 on:
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: APK build type
-        required: true
-        type: choice
-        default: debug
-        options:
-          - debug
-          - release
-
-permissions:
-  contents: read
 
 jobs:
   build:
     name: Build standard APK
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -30,7 +15,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: 21
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -53,46 +38,13 @@ jobs:
           test -f source/mihon-0.21.3/gradlew
           chmod +x source/mihon-0.21.3/gradlew
 
-      - name: Build debug APK
-        if: inputs.build_type == 'debug'
+      - name: Build APK
         working-directory: source/mihon-0.21.3
-        run: ./gradlew --no-daemon --stacktrace assembleStandardDebug -Pdist=local
+        run: ./gradlew --no-daemon --stacktrace assembleDebug -Pdist=local
 
-      - name: Build release APK
-        if: inputs.build_type == 'release'
-        working-directory: source/mihon-0.21.3
-        run: ./gradlew --no-daemon --stacktrace assembleStandardRelease -Pdist=local
-
-      - name: Find APK files
-        id: apk
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/mihon-apk"
-          mapfile -t apks < <(find source/mihon-0.21.3/app/build/outputs/apk -type f -name '*.apk' | sort)
-
-          if (( ${#apks[@]} == 0 )); then
-            echo "No APK files were generated." >&2
-            exit 1
-          fi
-
-          for apk in "${apks[@]}"; do
-            cp "$apk" "$RUNNER_TEMP/mihon-apk/"
-          done
-
-          echo "count=${#apks[@]}" >> "$GITHUB_OUTPUT"
-
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mihon-coloros17-${{ inputs.build_type }}-apk
-          path: ${{ runner.temp }}/mihon-apk/*.apk
+          name: mihon-pass8-apk
+          path: source/mihon-0.21.3/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 14
-
-      - name: Build summary
-        if: always()
-        run: |
-          echo "## Mihon Pass 8 APK Build" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Build type: ${{ inputs.build_type }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- APK count: ${{ steps.apk.outputs.count || '0' }}" >> "$GITHUB_STEP_SUMMARY"
